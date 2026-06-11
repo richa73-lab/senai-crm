@@ -1,28 +1,17 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from db.connection import get_db
 from models.models import WebIntelligenceCache
+from core.web_scraper import get_public_sentiment
 from datetime import datetime
 
 router = APIRouter()
 
 @router.get("/intelligence/reputation")
-def get_reputation(db: Session = Depends(get_db)):
-    cache = db.query(WebIntelligenceCache).filter(
-        WebIntelligenceCache.expires_at > datetime.utcnow()
-    ).order_by(WebIntelligenceCache.scraped_at.desc()).first()
-
-    if not cache:
-        return {
-            "status": "no_data",
-            "message": "No recent web intelligence available",
-            "data": None
-        }
+def get_reputation(company: str = Query(default="SenAI"), db: Session = Depends(get_db)):
+    result = get_public_sentiment(company, db)
     return {
         "status": "ok",
-        "source_url": cache.source_url,
-        "target_entity": cache.target_entity,
-        "scraped_at": str(cache.scraped_at),
-        "expires_at": str(cache.expires_at),
-        "data": cache.scraped_data
+        "source": result["source"],
+        "data": result["data"]
     }
